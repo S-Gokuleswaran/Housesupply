@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HouseSupply-OUT</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 100%;
+            height: 100vh;
+            background: linear-gradient(135deg, mediumseagreen, dodgerblue);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .home-page {
+            background: white;
+            width: 350px;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .home-page h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            font-family: sans-serif;
+        }
+
+        .input-box {
+            margin-bottom: 15px;
+        }
+
+        .input-box input {
+            width: 100%;
+            height: 45px;
+            border: 1px solid lightgray;
+            border-radius: 10px;
+            padding: 10px;
+            outline: none;
+        }
+
+        .btn-submit {
+            width: 100%;
+            height: 45px;
+            background: linear-gradient(135deg, teal, navy);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .view-link,
+        .view-linkin {
+            display: block;
+            text-align: center;
+            margin-top: 15px;
+            color: teal;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .view-link:hover,
+        .view-linkin:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="home-page">
+    <h1>HouseSupply-OUT</h1>
+
+    <div class="input-box">
+        <input type="text" id="userName" placeholder="Customer Name" onkeydown="moveNext(event, 'userDate')">
+    </div>
+
+    <div class="input-box">
+        <input type="date" id="userDate" onkeydown="moveNext(event, 'userSudam')">
+    </div>
+
+    <div class="input-box">
+        <input type="text" id="userSudam" placeholder="Item" onkeydown="moveNext(event, 'userQty')">
+    </div>
+
+    <div class="input-box">
+        <input type="number" id="userQty" placeholder="Quantity" onkeydown="if(event.key==='Enter'){handleSubmit()}">
+    </div>
+
+    <button class="btn-submit" onclick="handleSubmit()">SUBMIT</button>
+
+    <a href="tableout.html" class="view-link">View All Records →</a>
+    <a href="balance.html" class="view-link">Current Balance →</a>
+    <a href="in.html" class="view-linkin">Go to IN Page →</a>
+</div>
+<script>
+    let editId = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+
+        // Automatically set today's date
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('userDate').value = today;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const idToEdit = urlParams.get('edit');
+
+        if (idToEdit) {
+            const res = await fetch('http://localhost:3000/out/data');
+            const data = await res.json();
+
+            const item = data.find(d => d.id == idToEdit);
+
+            if (item) {
+                document.getElementById('userName').value = item.name;
+                document.getElementById('userDate').value = item.date;
+                document.getElementById('userSudam').value = item.sudam;
+                document.getElementById('userQty').value = item.qty;
+                editId = idToEdit;
+                document.querySelector('h1').innerText = "Edit Entry";
+            }
+        }
+    });
+
+    async function handleSubmit() {
+
+        const name = document.getElementById('userName').value.trim();
+        const date = document.getElementById('userDate').value;
+        const sudam = document.getElementById('userSudam').value.trim();
+        const qty = document.getElementById('userQty').value;
+
+        if (!name || !date || !sudam || !qty) {
+            alert("Fill all fields");
+            return;
+        }
+
+        try {
+
+            let response;
+
+            if (editId) {
+                response = await fetch(`http://localhost:3000/out/update/${editId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ name, date, sudam, qty })
+                });
+            } else {
+                response = await fetch('http://localhost:3000/out/add', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ name, date, sudam, qty })
+                });
+            }
+
+            const data = await response.json();
+
+            alert(data.message || (editId ? "Updated Successfully" : "Added Successfully"));
+
+            if (response.ok) {
+                clearForm();
+
+                if (editId) {
+                    window.location.href = "tableout.html";
+                }
+            }
+
+        } catch (error) {
+            console.log(error);
+            alert("Server Error");
+        }
+    }
+
+    function clearForm() {
+
+        document.getElementById('userName').value = '';
+
+        // Reset today's date
+        document.getElementById('userDate').value =
+            new Date().toISOString().split('T')[0];
+
+        document.getElementById('userSudam').value = '';
+        document.getElementById('userQty').value = '';
+
+        editId = null;
+
+        document.querySelector('h1').innerText = "HouseSupply-OUT";
+
+        document.getElementById('userName').focus();
+    }
+
+    function moveNext(event, nextId) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+
+            const nextInput = document.getElementById(nextId);
+
+            nextInput.focus();
+
+            if (nextInput.type === "date") {
+                nextInput.showPicker();
+            }
+        }
+    }
+</script>
+</body>
+</html>

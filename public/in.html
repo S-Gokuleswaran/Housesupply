@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HouseSupply-IN</title>
+</head>
+
+<style>
+*{margin: 0; padding: 0; box-sizing: border-box; }
+body { width: 100%; height: 100vh; background-color: lightcoral; display: flex; justify-content: center; align-items: center; }
+.in-page { background: white; width: 350px; border-radius: 20px; padding: 30px; }
+.in-page h1 { text-align: center; margin-bottom: 20px; font-family: sans-serif; }
+.input-box { margin-bottom: 15px; }
+.input-box input { width: 100%; height: 45px; border: 1px solid lightgray; border-radius: 10px; padding: 10px; outline: none; }
+.btn-submit { width: 100%; height: 45px; background: linear-gradient(135deg,teal,navy); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; }
+.read-link { display: block; text-align: center; margin-top: 20px; color: teal; text-decoration: none; font-size: 20px; font-weight: bold; }
+.read-link:hover { text-decoration: underline; }
+.read-linkout { display: block; text-align: center; margin-top: 20px; color: teal; text-decoration: none; font-size: 20px; font-weight: bold; }
+.read-linkout:hover { text-decoration: underline; }
+</style>
+
+<body>
+<div class="in-page">
+    <h1>HouseSupply-IN</h1>
+
+    <div class="input-box">
+        <input type="text" id="userName" placeholder="CustomerName" list="userList" onkeydown="moveNext(event, 'userDate')">
+        <datalist id="userList"></datalist>
+    </div>
+
+    <div class="input-box">
+        <input type="date" id="userDate" onkeydown="moveNext(event,'userSudam')">
+    </div>
+
+    <div class="input-box">
+        <input type="text" id="userSudam" placeholder="ITEM" onkeydown="moveNext(event,'userQty')">
+    </div>
+
+    <div class="input-box">
+        <input type="text" id="userQty" placeholder="QUANTITY" onkeydown="if(event.key==='Enter'){handleSubmit()}">
+    </div>
+
+    <button class="btn-submit" onclick="handleSubmit()">SUBMIT</button>
+
+    <a href="tableIN.html" class="read-link">Read All Records</a>
+    <a href="balance.html" class="read-link">Current Balance</a>
+    <a href="out.html" class="read-linkout">Go To Out Page</a>
+</div>
+
+<script>
+let editId = null;
+
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadUserList();
+
+    const today = new Date().toISOString().split("T")[0];
+    document.getElementById("userDate").value = today;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const idToEdit = urlParams.get('edit');
+
+    if (idToEdit) {
+        const res = await fetch('http://localhost:3000/in/data');
+        const data = await res.json();
+
+        const item = data.find(d => d.id == idToEdit);
+
+        if (item) {
+            document.getElementById('userName').value = item.name;
+            document.getElementById('userDate').value = item.date;
+            document.getElementById('userSudam').value = item.sudam;
+            document.getElementById('userQty').value = item.qty;
+
+            editId = idToEdit;
+            document.querySelector('h1').innerText = "Edit Entry";
+        }
+    }
+});
+
+async function loadUserList() {
+    try {
+        const res = await fetch('http://localhost:3000/out/data');
+        const data = await res.json();
+
+        const userList = document.getElementById('userList');
+        const uniqueUsers = [...new Set(data.map(item => item.name))];
+
+        userList.innerHTML = uniqueUsers
+            .map(user => `<option value="${user}">`)
+            .join('');
+    } catch (err) {
+        console.log(err);
+    }
+}
+
+async function handleSubmit() {
+
+    const name = document.getElementById('userName').value.trim();
+    const date = document.getElementById('userDate').value;
+    const sudam = document.getElementById('userSudam').value.trim();
+    const qty = document.getElementById('userQty').value.trim();
+
+    if (!name || !date || !sudam || !qty) {
+        alert("Fill all fields");
+        return;
+    }
+
+    try {
+
+        const url = editId
+            ? `http://localhost:3000/in/update/${editId}`
+            : `http://localhost:3000/in/add`;
+
+        const method = editId ? "PUT" : "POST";
+
+        const response = await fetch(url, {
+            method: method,
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                name,
+                date,
+                sudam,
+                qty
+            })
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+            alert(result.message);
+
+            clearForm();
+
+            editId = null;
+            document.querySelector("h1").innerText = "HouseSupply-IN";
+        } else {
+            alert(result.message || "Error");
+        }
+
+    } catch (err) {
+        console.log(err);
+        alert("Server Connection Error");
+    }
+}
+
+function clearForm() {
+    document.getElementById("userName").value = "";
+    document.getElementById("userDate").value = new Date().toISOString().split("T")[0];
+    document.getElementById("userSudam").value = "";
+    document.getElementById("userQty").value = "";
+}
+
+function moveNext(event, nextId) {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        const nextInput = document.getElementById(nextId);
+        nextInput.focus();
+
+        if (nextInput.type === "date" && typeof nextInput.showPicker === "function") {
+            nextInput.showPicker();
+        }
+    }
+}
+</script>
+</body>
+</html>
